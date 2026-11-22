@@ -4,7 +4,6 @@ import {
   Easing,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -44,7 +43,8 @@ export function Screen({ bg = 'canvas', tab = false, style, children }) {
         style={[styles.screen, { backgroundColor: SCREEN_BG[bg] }, style]}
       >
         <StatusBar style={dark ? 'light' : 'dark'} />
-        <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* 안드로이드도 edge-to-edge라 키보드가 열려도 창이 줄지 않는다 → 두 플랫폼 모두 padding (Expo 키보드 가이드) */}
+        <KeyboardAvoidingView style={styles.fill} behavior="padding">
           {children}
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -98,7 +98,8 @@ export function IconButton({ onPress, accessibilityLabel, style, children }) {
 // 피그마 TopBar (Type=Back / Type=Large)
 // - action: { label, onPress } 오른쪽 알약 버튼
 // - backTo: 뒤로 가기 대신 이동할 경로
-export function TopBar({ variant = 'back', title, action, right, backTo }) {
+// - back={false}: 하단 탭으로 들어오는 첫 화면처럼 돌아갈 곳이 없으면 뒤로 가기 버튼을 숨긴다
+export function TopBar({ variant = 'back', title, action, right, backTo, back = true }) {
   const gutter = useGutter()
   const goBack = () => {
     if (backTo) router.navigate(backTo)
@@ -120,9 +121,11 @@ export function TopBar({ variant = 'back', title, action, right, backTo }) {
   return (
     <View style={[styles.topbar, styles.topbarBack]}>
       <View style={styles.topbarSide}>
-        <IconButton onPress={goBack} accessibilityLabel="뒤로 가기">
-          <ChevronLeft size={24} color={colors.iconStrong} />
-        </IconButton>
+        {back && (
+          <IconButton onPress={goBack} accessibilityLabel="뒤로 가기">
+            <ChevronLeft size={24} color={colors.iconStrong} />
+          </IconButton>
+        )}
       </View>
       <AppText variant="titleS" numberOfLines={1} style={styles.topbarTitle} accessibilityRole="header">
         {title}
@@ -164,7 +167,7 @@ export function BottomSheet({ open, title, onClose, children }) {
     >
       {/* 어두운 화면(알람)에서 열어도 시트 안 글자는 기본색 */}
       <ForegroundContext.Provider value={colors.textPrimary}>
-        <KeyboardAvoidingView style={styles.sheetLayer} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={styles.sheetLayer} behavior="padding">
           <Pressable style={styles.sheetDim} onPress={onClose} accessibilityLabel="닫기" />
           <Animated.View
             accessibilityViewIsModal

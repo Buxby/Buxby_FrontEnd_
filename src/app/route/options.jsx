@@ -46,7 +46,7 @@ export default function RouteOptionsScreen() {
             <OptionCard key={o.id} selected={selected === o.id} onPress={() => setSelected(o.id)}>
               <View style={styles.top}>
                 <AppText variant="bodyLBold">
-                  {o.max == null ? `약 ${o.min}분` : `최소 ${o.min}분 ~ 최대 ${o.max}분`}
+                  {o.max == null ? `약 ${o.min}분` : `보통 ${o.min}분 · 늦으면 ${o.max}분`}
                 </AppText>
                 {o.recommended && <Badge tone="brand">추천</Badge>}
               </View>

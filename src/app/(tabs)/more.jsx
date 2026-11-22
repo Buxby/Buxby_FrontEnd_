@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { AlarmClock, Bed, Bell, ChevronRight, LogOut, MapPin, ShieldCheck, User } from 'lucide-react-native'
+import { AlarmClock, Bed, Bell, ChevronRight, LogOut, MapPin, MessageCircle, ShieldCheck, User } from 'lucide-react-native'
 import AppText from '../../components/AppText'
 import { Content, Screen, TopBar } from '../../components/layout'
 import { Button } from '../../components/controls'
 import { Card, Divider, IconTile } from '../../components/display'
 import { getMe, logout } from '../../api/auth'
+import { useAppState } from '../../store/context'
 import { colors, radius } from '../../theme/tokens'
 
 const PROVIDER = {
@@ -17,6 +18,7 @@ const PROVIDER = {
 }
 
 const MENUS = [
+  { icon: MessageCircle, label: 'AI 비서', to: '/chat' },
   { icon: AlarmClock, label: '알람 설정', to: '/alarm/settings' },
   { icon: Bed, label: '준비 시간 학습', to: '/alarm' },
   { icon: Bell, label: '권한·알림 설정', to: '/more/permissions' },
@@ -42,6 +44,7 @@ function MenuRow({ icon: RowIcon, label, onPress, danger }) {
 
 // E1 더보기 — 웹 pages/more/MorePage.jsx
 export default function MoreScreen() {
+  const { update } = useAppState()
   const [me, setMe] = useState(undefined)
 
   useEffect(() => {
@@ -60,6 +63,7 @@ export default function MoreScreen() {
     } catch {
       // 이미 로그아웃된 상태여도 로그인 화면으로 보낸다
     }
+    update({ signedIn: false })
     router.replace('/login')
   }
 

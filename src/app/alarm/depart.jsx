@@ -10,6 +10,8 @@ import { recordPreparation } from '../../api/alarm'
 import { addMinutes, clockLabel, prepMinutesSince } from '../../lib/time'
 import { catchableArrival, remainingSeconds, stopsLabel } from '../../lib/busApproach'
 import { useAppState } from '../../store/context'
+import { useBlockBack } from '../../lib/useBlockBack'
+import { clearPresentedAlarms } from '../../lib/alarmNotifications'
 import { colors, radius } from '../../theme/tokens'
 
 const PREVIEW = {
@@ -79,9 +81,14 @@ export default function DepartAlarmScreen() {
   const { state, update } = useAppState()
   const { plan, routeDetail } = state
   const info = plan && routeDetail ? liveInfo(plan, routeDetail, state.lastApproach) : PREVIEW
+  // 실제로 울린 출발 알람이면 버튼으로만 닫는다 (미리 보기는 뒤로 가기 허용)
+  useBlockBack(Boolean(plan) && state.alarmFired?.depart === plan.reservationId)
 
   // 알람 화면은 뒤로 돌아오지 않도록 replace로 경로 탭에 간다 (웹은 push)
-  const goRoute = () => router.replace('/route')
+  const goRoute = () => {
+    clearPresentedAlarms()
+    router.replace('/route')
+  }
 
   const departed = async () => {
     const minutes = plan ? prepMinutesSince(state.wakeOffAt) : null
@@ -138,6 +145,21 @@ export default function DepartAlarmScreen() {
             {info.nextLabel}
           </AppText>
         </Pressable>
+        {plan && (
+          <Pressable
+            onPress={() => {
+              clearPresentedAlarms()
+              router.replace('/route/missed')
+            }}
+            accessibilityRole="button"
+            hitSlop={8}
+            style={styles.link}
+          >
+            <AppText variant="bodySMedium" style={styles.underline}>
+              버스를 놓쳤어요 · 다른 길 찾기
+            </AppText>
+          </Pressable>
+        )}
       </Footer>
     </Screen>
   )

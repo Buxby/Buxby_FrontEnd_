@@ -214,8 +214,8 @@ function TimeBox({ label, minutes }) {
   )
 }
 
-// 피그마 TimeRange: 최소·최대 소요 시간 (max가 없으면 '약 N분' 하나만)
-export function TimeRange({ min, max, header = '예상 소요 시간 (도보 포함)' }) {
+// 피그마 TimeRange: 보통(평균 대기)·늦으면(90% 대기) 소요 시간 (max가 없으면 '약 N분' 하나만)
+export function TimeRange({ min, max, header = '예상 소요 시간 (도보·대기 포함)' }) {
   return (
     <View style={styles.timeRange}>
       <AppText variant="bodySMedium" color="secondary">
@@ -226,9 +226,9 @@ export function TimeRange({ min, max, header = '예상 소요 시간 (도보 포
           <TimeBox label="약" minutes={min} />
         ) : (
           <>
-            <TimeBox label="최소" minutes={min} />
+            <TimeBox label="보통" minutes={min} />
             <ArrowRight size={24} color={colors.iconDefault} />
-            <TimeBox label="최대" minutes={max} />
+            <TimeBox label="늦으면" minutes={max} />
           </>
         )}
       </View>

@@ -8,6 +8,7 @@ import { Notice, Toast } from '../components/display'
 import TextLink from '../components/TextLink'
 import { getMe, login, socialLogin } from '../api/auth'
 import { SKIP_LOGIN } from '../config'
+import { enterApp } from '../lib/session'
 import { useToast } from '../lib/useToast'
 import { useAppState } from '../store/context'
 import { colors } from '../theme/tokens'
@@ -17,7 +18,7 @@ import { colors } from '../theme/tokens'
 export default function LoginScreen() {
   const params = useLocalSearchParams()
   const navigation = useNavigation()
-  const { state } = useAppState()
+  const { state, update } = useAppState()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(typeof params.error === 'string' ? params.error : '')
@@ -28,20 +29,25 @@ export default function LoginScreen() {
 
   const canSubmit = SKIP_LOGIN || (email.trim() && password && !submitting)
   const next = state.permissionsDone ? '/home' : '/permissions'
+  // 다음 실행 때 시작 화면을 건너뛰도록 기억하고, 로그인 화면들을 스택에서 걷어 낸다
+  const enter = () => {
+    update({ signedIn: true })
+    enterApp(next)
+  }
 
   const handleSubmit = async () => {
     if (!canSubmit) return
     if (SKIP_LOGIN) {
-      router.replace(next)
+      enter()
       return
     }
     setError('')
     setSubmitting(true)
     try {
-      await login({ email, password })
+      await login({ email: email.trim(), password })
       const me = await getMe()
       if (!me) throw new Error('로그인 상태를 확인할 수 없습니다.')
-      router.replace(next)
+      enter()
     } catch (err) {
       // 백엔드 메시지를 그대로 보여준다 (예: "이메일 또는 비밀번호가 올바르지 않습니다.")
       setError(err.message || '로그인에 실패했어요.')
@@ -59,7 +65,7 @@ export default function LoginScreen() {
     try {
       const me = await socialLogin(provider)
       // 안드로이드에서 /auth 딥링크 화면이 먼저 떠서 처리 중이면 그쪽이 이동시킨다
-      if (me && navigation.isFocused()) router.replace(next)
+      if (me && navigation.isFocused()) enter()
     } catch (err) {
       showToast(err.message || '간편 로그인에 실패했어요.')
     } finally {

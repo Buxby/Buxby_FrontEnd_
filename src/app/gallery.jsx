@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
+import { Redirect } from 'expo-router'
 import { BedDouble, Clock, MapPin, School } from 'lucide-react-native'
 import AppText from '../components/AppText'
 import { BottomSheet, Content, Footer, Screen, TopBar } from '../components/layout'
@@ -30,7 +31,7 @@ import { ROUTE_STEPS } from '../data/mock'
 import { useToast } from '../lib/useToast'
 
 // 2단계 공통 컴포넌트 검수용 화면 (/gallery). 화면 목록(/screens)에서 들어온다
-export default function GalleryScreen() {
+function GalleryContent() {
   const [category, setCategory] = useState('수업')
   const [days, setDays] = useState(['월', '화', '수', '목', '금'])
   const [toggle, setToggle] = useState(true)
@@ -205,4 +206,10 @@ export default function GalleryScreen() {
       <Toast message={toast} />
     </Screen>
   )
+}
+
+// 개발 빌드에서만 연다 (릴리스 앱에서 buxby://gallery 로 들어와도 시작 화면으로)
+export default function GalleryScreen() {
+  if (!__DEV__) return <Redirect href="/" />
+  return <GalleryContent />
 }

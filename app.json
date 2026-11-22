@@ -16,7 +16,10 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -35,6 +38,12 @@
         }
       ],
       "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "color": "#4A6CF7"
+        }
+      ],
       "./plugins/withWindowsCMake"
     ],
     "scheme": "buxby"

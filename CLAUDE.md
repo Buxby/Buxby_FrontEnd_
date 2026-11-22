@@ -2,7 +2,8 @@
 
 # 버스비 (React Native / Expo)
 
-웹 버전(React + Vite, `D:\mars\Buxby_Frontend`)을 Expo로 옮기는 중인 프로젝트다.
+웹 버전(React + Vite, `D:\Buxby_Frontend`, 기준 브랜치 `origin/develop`)을 Expo로 옮기는 중인 프로젝트다.
+백엔드는 `D:\Buxby_Backend` (기준 `origin/main`, 운영 `https://buxby-backend.onrender.com`). 둘 다 읽기 전용 참고 자료다.
 **원본 웹 레포는 읽기 전용 참고 자료로만 쓴다. 그쪽 파일은 수정하지 않는다.**
 
 - Expo SDK 58 · React Native 0.88 · React 19.3 · Expo Router · **JavaScript (TS 아님, 원본과 동일)**
@@ -18,8 +19,9 @@
 | 2 | 공통 컴포넌트 (`controls`, `display`, `layout`, `MinutesSheet`, `BrandLogos`) | 완료 (`/gallery`에서 확인) |
 | 3 | 화면 이식 (`src/app/**` 의 Placeholder를 실제 화면으로) | 완료 (기기 실행 확인 전) |
 | 4 | 카카오 지도 (`KakaoMap.jsx`, `lib/kakao.js`) — WebView + JS SDK 우선 | 완료 (기기 실행 확인 전) |
-| 5 | 간편 로그인 (시스템 브라우저 + `buxby://` 딥링크) — 백엔드 `feat/app-social-login` 브랜치 필요 | 완료 (백엔드 배포 전) |
-| 6 | 알람 (`AlarmWatcher.jsx` → 로컬 알림 예약, 출발 알림은 서버 푸시) | |
+| 5 | 간편 로그인 (시스템 브라우저 + `buxby://` 딥링크) — 백엔드 PR #14로 머지·배포됨 | 완료 |
+| 6 | 알람 (`AlarmWatcher.jsx` → 기기 로컬 알림 예약 + 앱이 켜져 있을 때 실시간 감시, `AlarmSync` 서버 동기화) | 완료 (기기 실행 확인 전) |
+| — | 웹 최신 반영: 웹 `origin/develop` `d05bd6d`(11-19)까지 (PR #11~#15 + 지역 버스 정보) | 완료 |
 
 ## 폴더 구조
 
@@ -46,9 +48,10 @@ URL은 웹과 똑같이 유지해서 `navigate('/x')` 를 `router.push('/x')` �
 | `/home` (탭) | home/HomePage (+ArrivalSheet) | `(tabs)/home.jsx` |
 | `/schedule/destination` · `origin` · `route` | home/DestinationSearchPage · OriginSelectPage · RouteSelectPage | `schedule/*.jsx` |
 | `/route` (탭) | route/RecommendRoutePage | `(tabs)/route.jsx` |
-| `/route/detail` · `options` · `delay` | route/RouteDetailPage · RouteOptionsPage · DelayPage | `route/*.jsx` |
+| `/route/detail` · `options` · `delay` · `missed` | route/RouteDetailPage · RouteOptionsPage · DelayPage · MissedBusPage | `route/*.jsx` |
 | `/alarm` (탭) | alarm/PrepLearningPage | `(tabs)/alarm.jsx` |
 | `/alarm/prep` · `settings` · `wake` · `depart` · `postponed` | alarm/PrepEditPage · AlarmSettingsPage · WakeAlarmPage · DepartAlarmPage · PostponedPage | `alarm/*.jsx` |
+| `/chat` | chat/ChatPage | `chat.jsx` |
 | `/more` (탭) | more/MorePage | `(tabs)/more.jsx` |
 | `/more/ad-free` · `/more/permissions` | more/AdFreePage · PermissionSettingsPage | `more/*.jsx` |
 | `/screens` | ScreensPage | `screens.jsx` |
@@ -103,7 +106,6 @@ URL은 웹과 똑같이 유지해서 `navigate('/x')` 를 `router.push('/x')` �
 - `api/client.js`: 상대경로 `/api/...` 앞에 `API_URL` 을 붙인다. `URLSearchParams` 대신 직접 쿼리 문자열을 만들고, 값이 `undefined`/`null` 인 항목은 보내지 않는다 (원본은 `"undefined"` 문자열로 보냈음)
 - `api/auth.js`: `socialLogin()` 은 5단계 전까지 "준비 중" 에러를 던진다
 - `store/AppStateProvider.jsx`: 저장소를 다 읽기 전(`hydrated=false`)에는 아무것도 그리지 않고 스플래시를 유지한다. 읽기 전에는 저장하지 않는다
-- 아직 옮기지 않음: `components/AlarmWatcher.jsx`(6단계)
 
 ## 2단계에서 원본과 달라진 점
 
@@ -150,6 +152,34 @@ URL은 웹과 똑같이 유지해서 `navigate('/x')` 를 `router.push('/x')` �
 - 일회용 코드는 서버 메모리에 둔다 (서버를 여러 대로 늘리면 공용 저장소로 옮겨야 함)
 - iOS는 만료 시각이 없는 세션 쿠키를 앱을 완전히 끄면 지울 수 있다 → 다시 로그인해야 할 수 있다 (오래 유지하려면 토큰 방식이 필요)
 
+## 6단계: 알람
+
+백엔드에는 푸시(FCM·푸시 토큰) API가 없다. 기기 알람은 앱이 맡고, 서버와는 `/api/alarm-sync` 로 맞춘다 (`AlarmSyncController`: "device scheduling itself is client-owned").
+
+- `lib/alarmNotifications.js`: 앱 상태(`plan`·`snooze`·`alarmFired`·`settings`)로 기상·안전·출발 알림을 **기기에 미리 예약**한다 (expo-notifications DATE 트리거). 바뀔 때마다 모두 지우고 다시 건다 (같은 내용이면 건너뜀)
+  - 안드로이드 채널 `alarm`: 중요도 MAX, 알람 오디오 용도, 잠금화면 공개. 채널은 만든 뒤 이름·설명 말고는 못 바꾼다 → 바꾸려면 새 ID
+  - '정확한 시각 알람'(`settings.exactAlarm`)이 켜져 있으면 기상·안전 알람은 `delivery: 'alarmClock'`(배터리 절약으로 안 미뤄짐). `SCHEDULE_EXACT_ALARM` 권한 필요 (`app.json` `android.permissions`, 안드로이드 14+는 기본 거부 → A5·E3에서 시스템 설정을 연다)
+- `components/AlarmWatcher.jsx`: 웹과 같은 감시(15초마다, 앱으로 돌아오면 즉시) + 알림 예약 + 알림을 눌렀을 때 화면 이동(앱이 꺼져 있다가 켜진 경우 포함, `useLastNotificationResponse`)
+  - 출발 알람을 실시간 버스로 앞당기는 것은 **앱이 켜져 있을 때만**. 앱이 꺼져 있으면 예정 출발 시각에 울린다
+  - 감시 타이머가 울릴 때 같은 알림이 안 떠 있으면 바로 띄운다 (`presentIfMissing`, 예약 알림이 먼저 취소돼 소리 없이 화면만 바뀌는 것 방지)
+  - 시작 화면이 로그인 상태라 홈으로 넘어가는 중이면 넘어간 뒤에 알람 화면을 연다 (안 그러면 Redirect가 알람 화면을 홈으로 바꿈)
+- `components/AlarmSync.jsx`: 웹과 같음. `document.visibilityState` 대신 `AppState`
+- 알람 화면(D5·D6)은 울리는 중이면 안드로이드 뒤로 가기를 막는다 (`lib/useBlockBack.js`). 끄거나 미루면 알림 센터의 알람 알림을 지운다
+- 알림 권한: A5 '허용하고 시작하기'에서 위치 → 알림 → (안드로이드) 정확한 알람 순서로 묻는다. E3에서 상태를 보여 주고, 거절했으면 시스템 설정을 연다
+- 알림 아이콘은 앱 아이콘을 쓴다 (`assets/android-icon-monochrome.png` 는 아직 Expo 템플릿 그림이라 쓰지 않음)
+
+## 웹 최신 반영 (PR #11~#15)에서 원본과 달라진 점
+
+- `lib/routes.js`·`alarmPlan.js`·`chatAlarm.js`, `api/alarm.js`·`chat.js`·`transit.js` 는 웹 `origin/develop` 그대로 복사. `lib/geolocation.js` 만 expo-location으로 바꿨다
+- 로그인 유지 (앱 전용): 로그인하면 `signedIn: true` 를 저장하고 다음 실행 때 시작 화면을 건너뛴다. `components/SessionCheck.jsx` 가 켤 때 한 번 `getMe()` 로 확인해 401이면 로그인 화면으로 보낸다 (서버 연결 실패면 그대로 둠). 로그인 후에는 `lib/session.js` `enterApp()` 이 시작·로그인 화면을 스택에서 걷어 낸다
+- AI 비서(`/chat`): 대화는 앱을 끄기 전까지 메모리에만 둔다 (웹 sessionStorage). TopBar는 웹 `backTo="/home"` 대신 보통 뒤로 가기 (더보기에서도 들어오므로)
+- 버스를 놓쳤어요(`/route/missed`): 웹은 BottomNav가 있지만 앱은 스택 화면이라 탭 바가 없다. 출발 알람에서는 `replace` 로 넘어간다
+- 홈 AI 비서 버튼: 웹처럼 높이 0인 자리에 붙이면 안드로이드는 부모 밖을 누를 수 없어서, 스크롤 영역을 감싼 상자에 `position: absolute` 로 붙였다
+- 키보드: 안드로이드도 edge-to-edge라 창이 줄지 않는다 → `Screen`·`BottomSheet` 의 `KeyboardAvoidingView` 를 두 플랫폼 모두 `behavior="padding"` (Expo 키보드 가이드)
+- `/gallery`·`/screens` 는 개발 빌드에서만 열린다 (릴리스에서는 시작 화면으로)
+- D8 버스 지연 안내는 아직 예시 데이터다. 백엔드 `delay-preview`(시뮬레이션만)·`delay-apply`(테스트용 지연 저장)는 "이동 시간이 늘어 알람을 앞당김" 의미라 "버스가 늦어 알람을 미뤘다"는 D8과 반대여서 연결하지 않았다
+- 백엔드에 있지만 웹·앱 모두 아직 안 쓰는 API: `delay-preview`·`delay-apply`, `/api/alarm-operations/{id}/check-now`, `/api/missed-bus/history`, `/api/transit/*`(서울 외 지역 버스 TAGO — 웹이 `busTargets` 를 뽑아 두기만 함)
+
 ## 릴리스 APK (로컬 빌드)
 
 ```
@@ -168,3 +198,4 @@ cd android && ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,a
 ## 알려진 문제
 
 - `package.json` 의 `overrides: { "react-dom": "$react" }` 는 지우지 않는다. expo-router가 웹용으로 끌어오는 `react-dom@19.3.1` 이 RN의 `react@19.3.0` 과 peer 충돌을 일으켜 `npm install` 이 실패한다
+- 앱 아이콘·스플래시·안드로이드 적응형 아이콘(`assets/icon.png`·`android-icon-*.png`·`splash-icon.png`)은 아직 Expo 템플릿 그림이다. 웹 로고(`assets/logo.jpg`, 512px)로 바꾸려면 1024px PNG가 필요하다

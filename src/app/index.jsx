@@ -1,11 +1,15 @@
-import { StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { useState } from 'react'
+import { Image, StyleSheet, View } from 'react-native'
+import { Redirect, router } from 'expo-router'
 import { BusFront, Sparkle, Timer } from 'lucide-react-native'
 import AppText from '../components/AppText'
 import { Content, Footer, Screen } from '../components/layout'
 import { Button } from '../components/controls'
-import { IconTile, IllustrationSlot } from '../components/display'
+import { radius } from '../theme/tokens'
+import { IconTile } from '../components/display'
 import TextLink from '../components/TextLink'
+import { useAppState } from '../store/context'
+import illustration from '../../assets/start-illustration.jpg'
 
 const VALUES = [
   { icon: Sparkle, text: 'AI가 나의 평균 준비 시간을 학습해요' },
@@ -15,10 +19,21 @@ const VALUES = [
 
 // A1 시작 화면 — 웹 pages/auth/StartPage.jsx
 export default function StartScreen() {
+  const { state } = useAppState()
+  // 앱 전용: 로그인한 적이 있으면 시작 화면을 건너뛴다 (세션 만료는 SessionCheck가 확인)
+  // 처음 열릴 때만 판단한다 — 로그인 후 스택을 비우며 잠깐 이 화면으로 돌아올 때 다시 이동하지 않게
+  const [skip] = useState(() => state.signedIn)
+  if (skip) return <Redirect href={state.permissionsDone ? '/home' : '/permissions'} />
+
   return (
     <Screen bg="surface">
       <Content gap={12} style={styles.content}>
-        <IllustrationSlot height={260} label="일러스트 자리 · 침대에서 일어나는 사람 (보완 요청)" />
+        <Image
+          source={illustration}
+          style={styles.illustration}
+          resizeMode="cover"
+          accessibilityLabel="목적지까지 제때 도착하는 AI 대중교통 비서 버스비"
+        />
         <AppText variant="titleS" color="brand" style={styles.brand}>
           버스비
         </AppText>
@@ -52,6 +67,7 @@ export default function StartScreen() {
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   content: { paddingTop: 24 },
+  illustration: { width: '100%', height: undefined, aspectRatio: 1, borderRadius: radius.xl },
   brand: { marginTop: 12 },
   values: { gap: 12, paddingTop: 8 },
   value: { flexDirection: 'row', alignItems: 'center', gap: 12 },

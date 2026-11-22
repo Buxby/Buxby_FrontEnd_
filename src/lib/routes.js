@@ -12,6 +12,36 @@ const BUS_TYPES = {
   20: '농어촌', 26: '급행간선',
 }
 
+// 배차 간격 상한과 간격 정보가 없을 때 기본값(분) — 백엔드 JourneyTimeEstimator와 같은 규칙
+const MAX_HEADWAY = 30
+const DEFAULT_HEADWAY = 10
+const Z90 = 1.2816 // 10번 중 9번은 이 대기 시간 안에 탄다
+
+// 버스·지하철 대기 시간 (분). 정류장에 아무 때나 도착하면 대기는 0~배차 간격(H)에 고르게 퍼지므로
+// 구간별 평균 H/2, 분산 H²/12를 더해 보통(평균)과 늦을 때(90% 지점)를 구한다.
+// 모든 구간에서 최대로 기다리는 경우를 더하면 범위가 지나치게 넓어진다
+export function waitEstimate(transitSections) {
+  let mean = 0
+  let variance = 0
+  let worst = 0
+  for (const s of transitSections) {
+    const interval = Number(s.intervalTime)
+    const headway = interval > 0 ? Math.min(interval, MAX_HEADWAY) : DEFAULT_HEADWAY
+    mean += headway / 2
+    variance += (headway * headway) / 12
+    worst += headway
+  }
+  // 백엔드 Math.round와 같게 반올림 (.5는 올림)
+  const expected = Math.floor(mean + 0.5)
+  const p90 = Math.min(worst, Math.floor(mean + Z90 * Math.sqrt(variance) + 0.5))
+  return { expected, p90: Math.max(expected, p90) }
+}
+
+// 알람 계산에 쓰는 이동 시간 (최대 소요 시간, 예전에 저장한 경로는 total)
+export function planMinutes(option) {
+  return option.max ?? option.total
+}
+
 // 좌표를 안전하게 숫자로 변환
 function toNumberOrNull(value) {
   if (value === null || value === undefined || value === '') {
@@ -66,25 +96,81 @@ function extractBusSegments(sections) {
     }
 
     // 해당 구간의 버스 노선 정보
-    const lanes = (section.lane ?? [])
-      .map((lane) => {
+    
+  const lanes = (section.lane ?? [])
+    .map((lane) => {
 
-        const busNo = lane.busNo == null
+      const busNo = lane.busNo == null
+        ? null
+        : String(lane.busNo)
+
+      const busRouteId = lane.busLocalBlID == null
+        ? null
+        : String(lane.busLocalBlID)
+
+      // ODsay BIS 제공기관 코드
+      const providerCode = toNumberOrNull(
+        lane.busProviderCode
+        ?? section.startStationProviderCode
+      )
+
+      // 운수회사 승인 도시 코드
+      const busCityCode = toNumberOrNull(
+        lane.busCityCode
+        ?? section.startStationCityCode
+      )
+
+      // 운행지역 이름
+      const busCityName =
+        lane.busCityNameKor
+        ?? lane.busCityName
+        ?? null
+
+      // 지역별 교통정보 제공기관 판별
+      let provider = 'UNKNOWN'
+
+      if ([4, 10].includes(providerCode)) {
+        provider = 'SEOUL'
+      } else if ([2, 9].includes(providerCode)) {
+        provider = 'GYEONGGI'
+      } else if (providerCode === 6 || busCityCode === 2000) {
+        provider = 'INCHEON'
+      } else if (busCityCode === 1000) {
+        provider = 'SEOUL'
+      } else if (
+        busCityCode >= 1010
+        && busCityCode <= 1310
+        && busCityCode % 10 === 0
+      ) {
+        provider = 'GYEONGGI'
+      } else if (
+        providerCode !== null
+        || busCityCode !== null
+      ) {
+        provider = 'OTHER_BIS'
+      }
+
+      return {
+        busNo,
+        busRouteId,
+
+        // ODsay 내부 노선 ID
+        busId: lane.busID == null
           ? null
-          : String(lane.busNo)
+          : String(lane.busID),
 
-        const busRouteId = lane.busLocalBlID == null
-          ? null
-          : String(lane.busLocalBlID)
+        name: lane.name ?? null,
+        type: lane.type ?? null,
 
-        return {
-          busNo,
-          busRouteId,
-          name: lane.name ?? null,
-          type: lane.type ?? null,
-        }
-      })
-      .filter((lane) => lane.busNo || lane.busRouteId)
+        // 신규: 지역 및 API 제공기관 정보
+        provider,
+        providerCode,
+        busCityCode,
+        busCityName,
+      }
+    })
+    .filter((lane) => lane.busNo || lane.busRouteId || lane.busId)
+
 
     // 버스 번호 중복 제거
     const busNos = [
@@ -313,6 +399,54 @@ function toOption(path, originName, destinationName) {
   // 모든 버스 구간 추출
   const busSegments = extractBusSegments(sections)
 
+  // =====================================
+  // 지역별 버스 API 요청 대상 생성
+  // =====================================
+
+  const busTargetMap = new Map()
+
+  busSegments.forEach((segment) => {
+
+    segment.lanes.forEach((lane) => {
+
+      if (!lane.busRouteId && !lane.busId) return
+
+      // 지역 및 제공기관이 다른 노선은 구분
+      const key = [
+        lane.providerCode ?? 'UNKNOWN',
+        lane.busCityCode ?? 'UNKNOWN',
+        lane.busRouteId ?? lane.busId,
+      ].join(':')
+
+      if (busTargetMap.has(key)) return
+
+      busTargetMap.set(key, {
+        busNo: lane.busNo,
+        busRouteId: lane.busRouteId,
+        busId: lane.busId,
+
+        provider: lane.provider,
+        providerCode: lane.providerCode,
+        busCityCode: lane.busCityCode,
+        busCityName: lane.busCityName,
+
+        sectionIndex: segment.sectionIndex,
+
+        boardingStationName:
+          segment.boardingStationName,
+
+        boardingStationId:
+          segment.boardingStationId,
+
+        boardingArsId:
+          segment.boardingArsId,
+      })
+    })
+  })
+
+  const busTargets = [...busTargetMap.values()]
+
+
     // 모든 지하철 구간 추출
   const subwaySegments = extractSubwaySegments(sections)
 
@@ -373,6 +507,7 @@ function toOption(path, originName, destinationName) {
     .join(' → ')
 
   const transfers = transit.length - 1
+  const wait = waitEstimate(transit)
 
   const mixed =
     firstBus &&
@@ -408,8 +543,11 @@ function toOption(path, originName, destinationName) {
     ride: total - walk,
     total,
 
-    min: total,
-    max: null,
+    // ODsay totalTime은 타고 걷는 시간만의 합이라 기다리는 시간이 없다.
+    // min = 보통(평균 대기), max = 늦을 때(90% 대기) — 알람은 max 기준으로 맞춘다
+    min: total + wait.expected,
+    max: total + wait.p90,
+    waitExpected: wait.expected,
 
     transfer:
       `${transfers ? `환승 ${transfers}회` : '환승 없음'}${mixed ? ' · 지하철 포함' : ''}`,
@@ -424,6 +562,9 @@ function toOption(path, originName, destinationName) {
 
     recommended: false,
 
+    // ODsay 원본 경로. 알람 예약에 함께 저장하면 서버가 자동 점검·버스 놓침 대체 경로에 쓴다
+    odsayPath: path,
+
     // =====================================
     // 신규: 전체 버스 구간 정보
     // =====================================
@@ -435,6 +576,9 @@ function toOption(path, originName, destinationName) {
 
     // 경로에 포함된 모든 버스 번호
     allBusNos,
+
+    // 지역별 API를 호출하기 위한 버스 정보
+    busTargets,
 
     // =====================================
     // 신규: 전체 지하철 구간 정보
@@ -502,6 +646,11 @@ export function toRouteOptions(
   }
 
   return options
+}
+
+// ODsay 경로 하나를 화면용 경로로 변환 (AI 비서가 계산한 경로 등). 대중교통이 없으면 null
+export function toRouteOption(path, originName, destinationName) {
+  return path ? toOption(path, originName, destinationName) : null
 }
 
 

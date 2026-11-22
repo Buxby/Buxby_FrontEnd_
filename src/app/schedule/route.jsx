@@ -38,9 +38,9 @@ function RouteOption({ option: r, on, onPress }) {
           <AppText variant="bodySMedium">약 {r.min}분</AppText>
         ) : (
           <>
-            <AppText variant="bodySMedium">최소 {r.min}분</AppText>
+            <AppText variant="bodySMedium">보통 {r.min}분</AppText>
             <ArrowRight size={14} color={colors.iconDefault} />
-            <AppText variant="bodySMedium">최대 {r.max}분</AppText>
+            <AppText variant="bodySMedium">늦으면 {r.max}분</AppText>
           </>
         )}
         {r.headway != null && (

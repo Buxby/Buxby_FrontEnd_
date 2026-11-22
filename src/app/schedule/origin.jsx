@@ -40,12 +40,15 @@ export default function OriginSelectScreen() {
   const lookup = useRef(0)
 
   // 지도가 멈추면 가운데 좌표를 출발지로 삼고 주소를 찾는다 (늦게 온 이전 응답은 버린다)
-  // 주소를 찾지 못하면 이전 주소를 그대로 둔다 (4단계 전에는 주소 변환이 없어 저장된 주소를 유지)
-  const moveTo = async (lat, lng) => {
+  // 주소를 찾지 못하면(카카오 키 없음·시간 초과) 이전 주소를 그대로 둔다. 단 현재 위치로 크게 옮긴 경우(clear)는
+  // 이전 주소가 맞지 않으므로 비운다 (웹은 항상 비움)
+  const moveTo = async (lat, lng, clear = false) => {
     const id = ++lookup.current
     setSpot((s) => ({ ...s, lat, lng }))
     const address = await addressAt(lat, lng)
-    if (id === lookup.current && address) setSpot({ lat, lng, address })
+    if (id !== lookup.current) return
+    if (address) setSpot({ lat, lng, address })
+    else if (clear) setSpot({ lat, lng, address: '' })
   }
 
   // 웹 navigator.geolocation → expo-location
@@ -60,8 +63,7 @@ export default function OriginSelectScreen() {
       }
       const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
       setTarget({ lat: coords.latitude, lng: coords.longitude })
-      // 주소 변환(4단계) 전에는 이전 주소가 남지 않게 표시만 바꾼다
-      setSpot((s) => ({ ...s, address: '현재 위치' }))
+      moveTo(coords.latitude, coords.longitude, true)
       showToast('현재 위치로 이동했어요.')
     } catch {
       showToast('현재 위치를 찾지 못했어요.')

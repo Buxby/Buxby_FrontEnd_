@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { Content, Screen } from '../components/layout'
 import { LoadingLine } from '../components/Spinner'
 import { completeSocialLogin } from '../api/auth'
+import { enterApp } from '../lib/session'
 import { useAppState } from '../store/context'
 
 // 간편 로그인이 끝나고 돌아오는 앱 주소 (buxby://auth?socialLogin=success&code=...) — 웹 App.jsx의 SocialLoginRedirect
@@ -10,13 +11,17 @@ import { useAppState } from '../store/context'
 // 같은 코드는 한 번만 교환한다 (api/auth.js)
 export default function SocialLoginReturnScreen() {
   const { socialLogin, code } = useLocalSearchParams()
-  const { state } = useAppState()
+  const { state, update } = useAppState()
   const next = state.permissionsDone ? '/home' : '/permissions'
 
   useEffect(() => {
     let cancelled = false
     completeSocialLogin({ socialLogin, code })
-      .then(() => !cancelled && router.replace(next))
+      .then(() => {
+        if (cancelled) return
+        update({ signedIn: true })
+        enterApp(next)
+      })
       .catch((err) => !cancelled && router.replace({ pathname: '/login', params: { error: err.message } }))
     return () => {
       cancelled = true

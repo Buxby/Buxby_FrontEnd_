@@ -103,7 +103,11 @@ export function BusCongestionSection({ congestion, detail }) {
       </View>
 
       {!congestion && <Note>아직 혼잡도 정보를 조회하지 않았어요.</Note>}
-      {congestion?.status === 'REQUEST_FAILED' && (
+      {congestion?.status === 'LOGIN_REQUIRED' && (
+        <Note>로그인하면 실시간 버스 혼잡도를 볼 수 있어요. 경로 이용에는 문제가 없어요.</Note>
+      )}
+      {/* REQUEST_FAILED: 요청 자체 실패(앱), FAILED: 모든 노선 수집 실패(백엔드) */}
+      {['REQUEST_FAILED', 'FAILED'].includes(congestion?.status) && (
         <Note>혼잡도 정보를 가져오지 못했어요. 경로 이용에는 문제가 없어요.</Note>
       )}
 

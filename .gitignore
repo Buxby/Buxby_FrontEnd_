@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# 로컬 비밀 값 (백엔드 키 등). 앱은 EXPO_PUBLIC_* 만 쓰고, 그 값은 .env.local 에 둔다
+.env

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { Redirect, router } from 'expo-router'
 import { ChevronRight } from 'lucide-react-native'
 import AppText from '../components/AppText'
 import { Content, Screen, TopBar } from '../components/layout'
@@ -60,7 +60,12 @@ const GROUPS = [
       ['D7', '알람 자동 연기 알림', '/alarm/postponed'],
       ['D8', '버스 지연 안내', '/route/delay'],
       ['D9', 'DRT 안내 (지연 안내에서 DRT 행 누르기)', '/route/delay'],
+      ['D10', '버스를 놓쳤어요 · 대체 경로 (알람 설정 후)', '/route/missed'],
     ],
+  },
+  {
+    title: 'AI 비서',
+    items: [['F1', 'AI 비서 대화', '/chat']],
   },
   {
     title: 'E. 더보기',
@@ -79,7 +84,7 @@ const FILLED = {
   route: '160',
 }
 
-export default function ScreensScreen() {
+function ContentsScreen() {
   const { update } = useAppState()
   const open = (to, preset) => {
     const noPlan = { routeDetail: null, routeOptions: null, plan: null }
@@ -145,3 +150,9 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: colors.bgCanvas },
   no: { width: 36 },
 })
+
+// 개발 빌드에서만 연다 (릴리스 앱에서 buxby://screens 로 들어와도 시작 화면으로)
+export default function ScreensScreen() {
+  if (!__DEV__) return <Redirect href="/" />
+  return <ContentsScreen />
+}

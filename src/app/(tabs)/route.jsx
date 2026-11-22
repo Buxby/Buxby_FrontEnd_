@@ -87,7 +87,7 @@ export default function RecommendRouteScreen() {
   if (!forced && !live) {
     return (
       <Screen tab>
-        <TopBar title="추천 경로" backTo="/home" />
+        <TopBar title="추천 경로" back={false} />
         <Content gap={12} style={styles.top}>
           <ErrorCard>
             <IconTile icon={BusFront} size={56} iconSize={28} />
@@ -133,7 +133,7 @@ export default function RecommendRouteScreen() {
 
   return (
     <Screen tab>
-      <TopBar title="추천 경로" action={refresh} backTo="/home" />
+      <TopBar title="추천 경로" action={refresh} back={false} />
       {status === 'ready' && (
         <KakaoMap
           height={190}
@@ -148,7 +148,7 @@ export default function RecommendRouteScreen() {
           ]}
           route={live ? detail.path : ROUTE_PATH}
           callout={{
-            title: `약 ${data.total}분`,
+            title: data.max != null && data.max !== data.min ? `${data.min}~${data.max}분` : `약 ${data.total}분`,
             sub: `(도보 ${data.totalWalk}분 포함)`,
             x: 50,
             y: 26,
@@ -201,6 +201,12 @@ export default function RecommendRouteScreen() {
             </TwoCol>
           )}
           <TimeRange min={data.min} max={data.max} />
+          {live && state.alarmSet && state.plan && (
+            <Button variant="tertiary" size="m" onPress={() => router.push('/route/missed')}>
+              <CircleAlert size={18} color={colors.textPrimary} />
+              버스를 놓쳤어요 · 다른 길 찾기
+            </Button>
+          )}
           <AdBanner />
         </Content>
       )}

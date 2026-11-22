@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import * as Location from 'expo-location'
 import { Bell, MapPin, ShieldCheck } from 'lucide-react-native'
@@ -7,6 +7,7 @@ import AppText from '../components/AppText'
 import { Content, Footer, Screen } from '../components/layout'
 import { Button } from '../components/controls'
 import { Card, IconTile } from '../components/display'
+import { getExactAlarmStatus, requestExactAlarmPermission, requestNotificationPermission } from '../lib/alarmNotifications'
 import { useAppState } from '../store/context'
 
 const PERMS = [
@@ -25,7 +26,10 @@ export default function PermissionScreen() {
     setBusy(true)
     try {
       await Location.requestForegroundPermissionsAsync().catch(() => {})
-      // TODO(6단계): expo-notifications 알림 권한 요청 (웹 Notification.requestPermission)
+      // 웹 Notification.requestPermission → expo-notifications (안드로이드 13+는 채널을 먼저 만든다)
+      await requestNotificationPermission()
+      // 안드로이드 12+: 정확한 시각에 울리도록 '알람 및 리마인더'를 허용받는다 (시스템 설정 화면이 열린다)
+      if (Platform.OS === 'android' && (await getExactAlarmStatus()) !== 'granted') await requestExactAlarmPermission()
     } finally {
       update({ permissionsDone: true })
       router.replace('/home')

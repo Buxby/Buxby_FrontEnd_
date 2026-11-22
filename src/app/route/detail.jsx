@@ -38,9 +38,10 @@ export default function RouteDetailScreen() {
     }
   }, [subwayStationNames, update])
 
-  // 3분마다 지하철 도착정보 자동 갱신
+  // 최초 진입 시 조회 + 3분마다 자동 갱신
   useEffect(() => {
     if (subwayStationNames.length === 0) return undefined
+    refreshSubwayArrivals()
     const id = setInterval(refreshSubwayArrivals, SUBWAY_REFRESH_MS)
     return () => clearInterval(id)
   }, [refreshSubwayArrivals, subwayStationNames.length])
@@ -58,8 +59,17 @@ export default function RouteDetailScreen() {
             {(!detail || detail.recommended) && <Badge tone="brand">추천</Badge>}
           </View>
           <AppText variant="titleM" color="brand">
-            {detail ? `약 ${detail.total}분` : `최소 ${RECOMMEND.min}분 ~ 최대 ${RECOMMEND.max}분`}
+            {detail
+              ? detail.max != null && detail.max !== detail.min
+                ? `보통 ${detail.min}분 · 늦으면 ${detail.max}분`
+                : `약 ${detail.total}분`
+              : `최소 ${RECOMMEND.min}분 ~ 최대 ${RECOMMEND.max}분`}
           </AppText>
+          {detail?.waitExpected > 0 && (
+            <AppText variant="caption" color="secondary">
+              배차 간격으로 계산한 대기 시간 포함이에요. 알람은 늦을 때(10번 중 9번은 이 안에 도착) 기준으로 맞춰요.
+            </AppText>
+          )}
           <AppText variant="bodyS" color="secondary">
             {!detail && '오전 7:00 출발 → 7:28 ~ 7:41 도착 · 환승 없음'}
             {detail && (view ? `${view.depart} 출발 → ${view.arrive} 도착 · ${detail.transfer}` : detail.transfer)}

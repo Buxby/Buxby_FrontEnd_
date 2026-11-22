@@ -158,7 +158,7 @@ export default function PrepLearningScreen() {
 
   return (
     <Screen tab>
-      <TopBar title="준비 시간 학습" right={<SettingsLink />} backTo="/home" />
+      <TopBar title="준비 시간 학습" right={<SettingsLink />} back={false} />
       <Content gap={12}>
         {!loading &&
           (learning ? (

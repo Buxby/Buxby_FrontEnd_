@@ -9,6 +9,8 @@ import { ALARM, RECOMMEND } from '../../data/mock'
 import { addMinutes, alarmView, clock } from '../../lib/time'
 import { activeSnooze, nextSnoozeAt, snoozeLimitAt } from '../../lib/snooze'
 import { useToast } from '../../lib/useToast'
+import { useBlockBack } from '../../lib/useBlockBack'
+import { clearPresentedAlarms } from '../../lib/alarmNotifications'
 import { useAppState } from '../../store/context'
 import { colors, radius } from '../../theme/tokens'
 
@@ -25,11 +27,14 @@ export default function WakeAlarmScreen() {
   const ringingAt = ringTime ? clock(ringTime) : view.wake
   // 홈에서 미리 보기로 연 경우(아직 울릴 시각 전)에는 알람 기록을 건드리지 않는다
   const ringing = Boolean(ringTime) && new Date() >= ringTime
+  // 울리는 중에는 끄거나 미루기 전까지 뒤로 가기로 나가지 못한다
+  useBlockBack(ringing)
 
   // 알람을 끄면 미루기 기록을 지우고, 안전 알람이 다시 울리지 않게 표시한다
   // 끈 알람으로 뒤로 가기 해 돌아오지 않도록 replace로 넘어간다 (웹은 push)
   const dismiss = () => {
     if (ringing) {
+      clearPresentedAlarms()
       update({
         wakeOffAt: new Date().toISOString(),
         snooze: null,
@@ -51,6 +56,7 @@ export default function WakeAlarmScreen() {
       showToast(`누르면 ${clock(at)}에 다시 울려요 · ${limit} 이후로는 미루지 않아요 (미리 보기)`)
       return
     }
+    clearPresentedAlarms()
     update({
       snooze: { reservationId: plan.reservationId, until: snoozeAt.toISOString(), count: (snooze?.count ?? 0) + 1 },
       // 미룬 시각에 다시 울리도록 기상 알람 기록을 지운다

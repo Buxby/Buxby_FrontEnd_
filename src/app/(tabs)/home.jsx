@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Image, Pressable, StyleSheet, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import {
   BellOff,
+  Bot,
   Briefcase,
   BusFront,
   Clock,
@@ -21,14 +22,15 @@ import { Spin } from '../../components/Spinner'
 import ArrivalSheet from '../../components/ArrivalSheet'
 import { formatArrival, useAppState } from '../../store/context'
 import { ALARM } from '../../data/mock'
-import { deleteReservation } from '../../api/alarm'
+import { cancelReservation, deleteReservation } from '../../api/alarm'
 import { searchRoutes } from '../../api/transit'
 import { planAlarm } from '../../lib/alarmPlan'
 import { toRouteOptions } from '../../lib/routes'
 import { alarmView, clock, clockLabel } from '../../lib/time'
 import { activeSnooze, snoozeLimitAt } from '../../lib/snooze'
 import { useToast } from '../../lib/useToast'
-import { colors, radius } from '../../theme/tokens'
+import { colors, radius, shadows } from '../../theme/tokens'
+import logo from '../../../assets/logo.jpg'
 
 const CATEGORIES = [
   { label: '수업', icon: GraduationCap },
@@ -40,13 +42,29 @@ function HomeHeader() {
   const gutter = useGutter()
   return (
     <View style={[styles.header, { paddingHorizontal: gutter }]}>
-      <AppText variant="titleS" color="brand">
-        버스비
-      </AppText>
+      <Image source={logo} style={styles.logo} accessibilityLabel="버스비" />
       <IconButton onPress={() => router.push('/alarm/settings')} accessibilityLabel="알람 설정">
         <Settings size={24} color={colors.iconDefault} />
       </IconButton>
     </View>
+  )
+}
+
+// 홈 우측 하단 AI 비서 플로팅 버튼 (웹 .ai-fab). 스크롤 영역을 감싼 상자 기준으로 아래 버튼·탭 바로 위에 띄운다
+// (높이 0인 자리에 붙이면 안드로이드는 부모 밖을 누를 수 없어서 감싼 상자에 붙인다)
+function AiFab() {
+  return (
+    <Pressable
+      onPress={() => router.push('/chat')}
+      accessibilityRole="button"
+      accessibilityLabel="AI 비서에게 물어보기"
+      style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+    >
+      <Bot size={22} color={colors.iconInverse} />
+      <AppText variant="bodySMedium" color="onBrand">
+        AI 비서
+      </AppText>
+    </Pressable>
   )
 }
 
@@ -219,6 +237,14 @@ export default function HomeScreen() {
     showToast(String(routeToast))
     router.setParams({ toast: undefined })
   }, [routeToast, showToast])
+
+  // 서버 동기화(AlarmSync)로 알람이 바뀌었으면 한 번 알려준다
+  const { syncNotice } = state
+  useEffect(() => {
+    if (!syncNotice) return
+    showToast(syncNotice)
+    update({ syncNotice: null })
+  }, [syncNotice, showToast, update])
   const ready = state.destination && state.arrival && state.origin && state.route
 
   const setAlarm = async () => {
@@ -250,7 +276,8 @@ export default function HomeScreen() {
     setCancelling(true)
     let failed = false
     if (plan) {
-      await deleteReservation(plan.reservationId).catch((err) => {
+      // 지우지 않고 취소 상태로 남겨 둔다 (이동 기록 학습·다른 기기 동기화에 쓰인다)
+      await cancelReservation(plan.reservationId).catch((err) => {
         failed = err.status !== 404
       })
     }
@@ -265,17 +292,20 @@ export default function HomeScreen() {
     return (
       <Screen tab>
         <HomeHeader />
-        <Content gap={16}>
-          <AlarmSetView
-            state={state}
-            update={update}
-            onEdit={editAlarm}
-            onCancel={() => setConfirmCancel(true)}
-            onRefreshed={showToast}
-          />
-          <Spacer />
-          <AdBanner />
-        </Content>
+        <View style={styles.fill}>
+          <Content gap={16} style={styles.fabSpace}>
+            <AlarmSetView
+              state={state}
+              update={update}
+              onEdit={editAlarm}
+              onCancel={() => setConfirmCancel(true)}
+              onRefreshed={showToast}
+            />
+            <Spacer />
+            <AdBanner />
+          </Content>
+          <AiFab />
+        </View>
         <BottomSheet open={confirmCancel} title="알람을 취소할까요?" onClose={() => setConfirmCancel(false)}>
           <AppText variant="bodyM">
             {view.dayLabel} {view.wakeLabel} 기상 알람과 출발 알림이 울리지 않아요.
@@ -298,60 +328,63 @@ export default function HomeScreen() {
   return (
     <Screen tab>
       <HomeHeader />
-      <Content gap={20}>
-        <Hero />
-        <ChipRow fill>
-          {CATEGORIES.map(({ label, icon }) => (
-            <Chip key={label} icon={icon} selected={state.category === label} onPress={() => update({ category: label })}>
-              {label}
-            </Chip>
-          ))}
-        </ChipRow>
-        <Card>
-          <ListRow
-            icon={GraduationCap}
-            label="목적지"
-            value={state.destination?.name}
-            placeholder="목적지를 검색하세요"
-            onPress={() => router.push('/schedule/destination')}
-          />
-          <Divider />
-          <ListRow
-            icon={Clock}
-            label="도착 희망 시간"
-            value={formatArrival(state.arrival, state.days)}
-            placeholder="시간을 선택하세요"
-            onPress={() => setSheetOpen(true)}
-          />
-          <Divider />
-          <ListRow
-            icon={MapPin}
-            label="출발 위치"
-            value={state.origin?.name ?? ''}
-            placeholder="출발 위치를 선택하세요"
-            onPress={() => router.push('/schedule/origin')}
-          />
-          <Divider />
-          <ListRow
-            icon={BusFront}
-            label="이용 노선"
-            value={
-              state.routeDetail
-                ? `${state.routeDetail.type} ${state.routeDetail.name}`
-                : state.route
-                  ? `간선 ${state.route}번`
-                  : ''
-            }
-            badge={state.routeDetail?.recommended || state.route === '160' ? <Badge tone="brand">추천</Badge> : null}
-            placeholder="목적지와 출발 위치를 정하면 추천해요"
-            onPress={() =>
-              state.destination && state.origin
-                ? router.push('/schedule/route')
-                : showToast('목적지와 출발 위치를 먼저 정해 주세요.')
-            }
-          />
-        </Card>
-      </Content>
+      <View style={styles.fill}>
+        <Content gap={20} style={styles.fabSpace}>
+          <Hero />
+          <ChipRow fill>
+            {CATEGORIES.map(({ label, icon }) => (
+              <Chip key={label} icon={icon} selected={state.category === label} onPress={() => update({ category: label })}>
+                {label}
+              </Chip>
+            ))}
+          </ChipRow>
+          <Card>
+            <ListRow
+              icon={GraduationCap}
+              label="목적지"
+              value={state.destination?.name}
+              placeholder="목적지를 검색하세요"
+              onPress={() => router.push('/schedule/destination')}
+            />
+            <Divider />
+            <ListRow
+              icon={Clock}
+              label="도착 희망 시간"
+              value={formatArrival(state.arrival, state.days)}
+              placeholder="시간을 선택하세요"
+              onPress={() => setSheetOpen(true)}
+            />
+            <Divider />
+            <ListRow
+              icon={MapPin}
+              label="출발 위치"
+              value={state.origin?.name ?? ''}
+              placeholder="출발 위치를 선택하세요"
+              onPress={() => router.push('/schedule/origin')}
+            />
+            <Divider />
+            <ListRow
+              icon={BusFront}
+              label="이용 노선"
+              value={
+                state.routeDetail
+                  ? `${state.routeDetail.type} ${state.routeDetail.name}`
+                  : state.route
+                    ? `간선 ${state.route}번`
+                    : ''
+              }
+              badge={state.routeDetail?.recommended || state.route === '160' ? <Badge tone="brand">추천</Badge> : null}
+              placeholder="목적지와 출발 위치를 정하면 추천해요"
+              onPress={() =>
+                state.destination && state.origin
+                  ? router.push('/schedule/route')
+                  : showToast('목적지와 출발 위치를 먼저 정해 주세요.')
+              }
+            />
+          </Card>
+        </Content>
+        <AiFab />
+      </View>
       <Footer>
         <Button disabled={!ready || submitting} onPress={setAlarm}>
           {submitting ? '알람 계산 중…' : '이 일정으로 알람 설정하기'}
@@ -374,7 +407,26 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   shrink: { flexShrink: 1 },
+  // 플로팅 버튼에 마지막 내용이 가리지 않게 (웹 paddingBottom: 80)
+  fabSpace: { paddingBottom: 80 },
+  logo: { width: 36, height: 36, borderRadius: 8 },
+  fab: {
+    position: 'absolute',
+    right: 16,
+    bottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 52,
+    paddingLeft: 16,
+    paddingRight: 18,
+    borderRadius: radius.full,
+    backgroundColor: colors.bgBrand,
+    ...shadows.card,
+  },
+  fabPressed: { backgroundColor: colors.bgBrandPressed, transform: [{ scale: 0.96 }] },
   underline: { textDecorationLine: 'underline' },
 
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
