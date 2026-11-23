@@ -95,7 +95,7 @@ export default function RouteSelectScreen() {
     if (!selected || collecting) return
     setCollecting(true)
     const [busCongestion, subwayArrivals] = await Promise.all([
-      loadBusCongestion(live ? uniqueNames(selected.busRouteIds) : []),
+      loadBusCongestion(live ? selected.busTargets : []),
       loadSubwayArrivals(live ? uniqueNames(selected.subwayStationNames) : []),
     ])
     update({

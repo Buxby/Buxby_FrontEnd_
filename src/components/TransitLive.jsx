@@ -64,17 +64,41 @@ function Note({ children, style }) {
   )
 }
 
-// 차량별 혼잡도
-function CongestionVehicle({ vehicle }) {
+// 차량 위치: 인천은 현재 정류장 이름, 경기는 현재 정류장 ID, 서울은 다음 정류장 ID
+function stationInfo(vehicle) {
+  if (vehicle.currentStationName) return `현재 정류장: ${vehicle.currentStationName}`
+  if (vehicle.currentStationId) return `현재 정류장 ID: ${vehicle.currentStationId}`
+  if (vehicle.nextStopId) return `다음 정류장 ID: ${vehicle.nextStopId}`
+  return '위치 정보 확인 중'
+}
+
+// 차량별 혼잡도 (지역마다 주는 정보가 달라서 있는 것만 한 줄씩)
+function CongestionVehicle({ vehicle, fallbackBusNo }) {
   const label = vehicle.congestionLabel || vehicle.congestion || '정보없음'
   const tone = CONGESTION_TONE[congestionKey(label)] ?? CONGESTION_NONE
+  // 차량에 저장된 버스 번호를 우선 사용
+  const busNo = vehicle.busNo ?? fallbackBusNo
+  const lines = [
+    stationInfo(vehicle),
+    vehicle.direction && `진행 방향: ${vehicle.direction}`,
+    vehicle.lastBus && (vehicle.lastBus === '막차' ? '막차 운행 중' : '일반 운행'),
+    vehicle.vehicleState && `운행 상태: ${vehicle.vehicleState}`,
+    vehicle.remainSeatCount != null && `잔여 좌석: ${vehicle.remainSeatCount}석`,
+  ].filter(Boolean)
   return (
     <View style={styles.vehicle}>
       <View style={styles.shrink}>
         <AppText variant="bodySMedium">{vehicle.vehicleNumber || '차량번호 미확인'}</AppText>
-        <AppText variant="caption" color="secondary">
-          {vehicle.nextStopId ? `다음 정류장 ID: ${vehicle.nextStopId}` : '위치 정보 확인 중'}
-        </AppText>
+        {busNo ? (
+          <AppText variant="caption" color="brand">
+            {busNo}번 버스
+          </AppText>
+        ) : null}
+        {lines.map((line) => (
+          <AppText key={line} variant="caption" color="secondary">
+            {line}
+          </AppText>
+        ))}
       </View>
       <View style={[styles.pill, { backgroundColor: tone.bg }]}>
         <AppText variant="captionMedium" color={tone.fg} style={styles.bold}>
@@ -113,7 +137,9 @@ export function BusCongestionSection({ congestion, detail }) {
 
       {routes.map((route) => {
         const segment = busSegments.find((item) => (item.busRouteIds ?? []).includes(route.busRouteId))
-        const busName = segment?.busNos?.join(', ') || segment?.busNo || '버스'
+        // 지금 노선에 해당하는 정확한 버스 (한 구간에 여러 버스가 있으면 첫 번째가 아닐 수 있다)
+        const matchedLane = segment?.lanes?.find((lane) => String(lane.busRouteId) === String(route.busRouteId))
+        const busName = route.busNo || matchedLane?.busNo || segment?.busNos?.[0] || '버스'
         const vehicles = route.vehicles ?? []
         const counts = { 여유: 0, 보통: 0, 혼잡: 0, 매우혼잡: 0 }
         vehicles.forEach((vehicle) => {
@@ -153,7 +179,11 @@ export function BusCongestionSection({ congestion, detail }) {
                 </View>
                 <View>
                   {vehicles.map((vehicle, index) => (
-                    <CongestionVehicle key={vehicle.vehicleId || index} vehicle={vehicle} />
+                    <CongestionVehicle
+                      key={vehicle.vehicleId || index}
+                      vehicle={vehicle}
+                      fallbackBusNo={route.busNo || busName}
+                    />
                   ))}
                 </View>
               </>

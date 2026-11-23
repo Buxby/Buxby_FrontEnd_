@@ -21,7 +21,7 @@
 | 4 | 카카오 지도 (`KakaoMap.jsx`, `lib/kakao.js`) — WebView + JS SDK 우선 | 완료 (기기 실행 확인 전) |
 | 5 | 간편 로그인 (시스템 브라우저 + `buxby://` 딥링크) — 백엔드 PR #14로 머지·배포됨 | 완료 |
 | 6 | 알람 (`AlarmWatcher.jsx` → 기기 로컬 알림 예약 + 앱이 켜져 있을 때 실시간 감시, `AlarmSync` 서버 동기화) | 완료 (기기 실행 확인 전) |
-| — | 웹 최신 반영: 웹 `origin/develop` `d05bd6d`(11-19)까지 (PR #11~#15 + 지역 버스 정보) | 완료 |
+| — | 웹 최신 반영: 웹 `origin/develop` `cdce801`(11-23)까지 (PR #11~#15 + 서울·경기·인천 버스 혼잡도) | 완료 |
 
 ## 폴더 구조
 
@@ -178,7 +178,9 @@ URL은 웹과 똑같이 유지해서 `navigate('/x')` 를 `router.push('/x')` �
 - 키보드: 안드로이드도 edge-to-edge라 창이 줄지 않는다 → `Screen`·`BottomSheet` 의 `KeyboardAvoidingView` 를 두 플랫폼 모두 `behavior="padding"` (Expo 키보드 가이드)
 - `/gallery`·`/screens` 는 개발 빌드에서만 열린다 (릴리스에서는 시작 화면으로)
 - D8 버스 지연 안내는 아직 예시 데이터다. 백엔드 `delay-preview`(시뮬레이션만)·`delay-apply`(테스트용 지연 저장)는 "이동 시간이 늘어 알람을 앞당김" 의미라 "버스가 늦어 알람을 미뤘다"는 D8과 반대여서 연결하지 않았다
-- 백엔드에 있지만 웹·앱 모두 아직 안 쓰는 API: `delay-preview`·`delay-apply`, `/api/alarm-operations/{id}/check-now`, `/api/missed-bus/history`, `/api/transit/*`(서울 외 지역 버스 TAGO — 웹이 `busTargets` 를 뽑아 두기만 함)
+- 백엔드에 있지만 웹·앱 모두 아직 안 쓰는 API: `delay-preview`·`delay-apply`, `/api/alarm-operations/{id}/check-now`, `/api/missed-bus/history`, `/api/transit/*`(TAGO), `/api/gyeonggi|incheon/bus/positions`(혼잡도는 아래 collect-batch로 받음)
+- 버스 혼잡도(노선 선택 → 경로 상세): `collect-batch` 에 노선 ID 목록 대신 `busTargets`(노선 ID·버스 번호·지역 SEOUL/GYEONGGI/INCHEON·도시 코드)를 보낸다 (`lib/transitInfo.js` `loadBusCongestion`). 백엔드가 지역별 API로 나눠 조회하고, 차량마다 현재 정류장·진행 방향·막차·운행 상태·잔여 좌석을 준다 (`TransitLive` 가 있는 것만 표시)
+  - 2026-11-24 기준 인천시 버스위치 API는 공공데이터포털 게이트웨이에서 `04 HTTP_ERROR`(인천 쪽 서버 무응답)라 인천 버스 혼잡도는 실패로 나온다. ODsay 인천 노선 ID(`365000041` 형식)를 인천 API가 받는지도 API가 살아나면 확인해야 한다
 
 ## 릴리스 APK (로컬 빌드)
 

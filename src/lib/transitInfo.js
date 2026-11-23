@@ -6,10 +6,12 @@ import { collectBusCongestion, getSubwayArrivals } from '../api/transit'
 export const uniqueNames = (list) => [...new Set((list ?? []).map((v) => String(v ?? '').trim()).filter(Boolean))]
 
 // 버스 노선별 차량 혼잡도 수집. 노선이 없으면 null, 실패하면 REQUEST_FAILED (노선 설정은 계속한다)
-export async function loadBusCongestion(busRouteIds) {
-  if (busRouteIds.length === 0) return null
+// busTargets: 경로의 지역별 버스 정보 (lib/routes.js option.busTargets). 백엔드가 서울·경기·인천으로 나눠 조회한다
+export async function loadBusCongestion(busTargets) {
+  const targets = (busTargets ?? []).filter((target) => target?.busRouteId)
+  if (targets.length === 0) return null
   try {
-    const response = await collectBusCongestion(busRouteIds)
+    const response = await collectBusCongestion(targets)
     return {
       status: response.status,
       requestedCount: response.requestedCount,
@@ -19,6 +21,9 @@ export async function loadBusCongestion(busRouteIds) {
       collectedAt: new Date().toISOString(),
       routes: (response.results ?? []).map((route) => ({
         busRouteId: route.busRouteId,
+        busNo: route.busNo,
+        provider: route.provider,
+        busCityCode: route.busCityCode,
         status: route.status,
         fetchedCount: route.fetchedCount ?? 0,
         savedCount: route.savedCount ?? 0,
