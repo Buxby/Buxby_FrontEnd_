@@ -113,7 +113,7 @@ export default function MoreScreen() {
               광고 없이 쓰기
             </AppText>
             <AppText variant="bodyS" color="onBrand">
-              ₩3,900 · 한 번만 결제
+              월 ₩4,900 · 구독
             </AppText>
           </View>
           <Button size="m" variant="secondary" onPress={() => router.push('/more/ad-free')}>
