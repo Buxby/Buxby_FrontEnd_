@@ -12,7 +12,7 @@ const PLANS = [
   { name: '광고 제거', lines: ['AI 기상·출발 알람', '최소·최대 소요 시간', '광고 없음'], on: true },
 ]
 
-// E2 광고 제거 (₩3,900 일회성 결제) — 결제 연동 전 — 웹 pages/more/AdFreePage.jsx
+// E2 광고 제거 (월 ₩4,900 구독) — 결제 연동 전 — 웹 pages/more/AdFreePage.jsx
 export default function AdFreeScreen() {
   const [toast, showToast] = useToast()
   return (
@@ -24,7 +24,7 @@ export default function AdFreeScreen() {
           {'광고 없이\n버스비 쓰기'}
         </AppText>
         <AppText variant="bodyM" color="secondary">
-          ₩3,900을 한 번만 결제하면 계속 광고 없이 써요. 기능은 무료와 똑같아요.
+          월 ₩4,900으로 광고 없이 써요. 기능은 무료와 똑같아요.
         </AppText>
         <View style={styles.twoCol}>
           {PLANS.map((p) => (
@@ -50,10 +50,10 @@ export default function AdFreeScreen() {
         </Notice>
       </Content>
       <Footer>
-        <Button onPress={() => showToast('결제 기능은 준비 중이에요.')}>₩3,900 결제하기</Button>
-        <Pressable onPress={() => showToast('구매 내역이 없어요.')} accessibilityRole="button" style={styles.restore}>
+        <Button onPress={() => showToast('결제 기능은 준비 중이에요.')}>월 ₩4,900 구독하기</Button>
+        <Pressable onPress={() => showToast('구독 내역이 없어요.')} accessibilityRole="button" style={styles.restore}>
           <AppText variant="bodySMedium" color="secondary">
-            구매 내역 복원
+            구독 복원
           </AppText>
         </Pressable>
       </Footer>

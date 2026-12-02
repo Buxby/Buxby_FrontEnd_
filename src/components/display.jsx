@@ -247,7 +247,7 @@ export function AdBanner({ hidden }) {
           광고 영역
         </AppText>
         <AppText variant="caption" color="tertiary">
-          광고 제거 ₩3,900 (한 번 결제)
+          광고 제거 월 ₩4,900
         </AppText>
       </View>
     </View>
